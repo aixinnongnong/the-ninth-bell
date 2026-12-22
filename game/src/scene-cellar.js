@@ -79,7 +79,7 @@ export function draw(ctx, S, t) {
   drawFusebox(ctx, F, t);
   drawShelves(ctx, F);
   drawDrum(ctx, F, t);
-  drawBarrels(ctx);
+  drawBarrels(ctx, F, t);
   drawCrate(ctx, F);
   drawWorkbench(ctx, F, t);
   drawPuddle(ctx, F, t);
@@ -523,7 +523,19 @@ function drawDrum(ctx, F, t) {
 }
 
 // ---------------------------------------------------------------- barrels
-function drawBarrels(ctx) {
+function glint(ctx, x, y, t, ph = 0) {
+  const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.6 + ph));
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,246,215,${a})`; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  const r = 6 + 4 * a;
+  ctx.beginPath();
+  ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+  ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBarrels(ctx, F, t) {
   const barrel = (x, y, w, h, seed, label) => {
     shadowEllipse(ctx, x + w / 2, y + h + 6, w / 2 + 8, 10, 0.45);
     ctx.save();
@@ -598,6 +610,23 @@ function drawBarrels(ctx) {
     ctx.strokeStyle = 'rgba(50,40,22,0.6)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#7a6a4a'; ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.moveTo(sx - 12 * ss, sy - 40 * ss); ctx.lineTo(sx + 12 * ss, sy - 40 * ss); ctx.stroke();
+  }
+  // a loose log page tucked on top of the salt barrel
+  if (!F.page4) {
+    ctx.save(); ctx.translate(1070, 384); ctx.rotate(-0.16);
+    shadowEllipse(ctx, 2, 19, 26, 5, 0.4);
+    ctx.fillStyle = grad(ctx, 0, -18, 0, 18, [[0, '#f2e7cb'], [1, '#d8c69c']]);
+    ctx.fillRect(-23, -18, 46, 36);
+    ctx.strokeStyle = 'rgba(90,70,40,0.65)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(-23, -18, 46, 36);
+    ctx.strokeStyle = 'rgba(50,60,90,0.65)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(-17, -10 + i * 7); ctx.lineTo(13 - (i % 2) * 8, -10 + i * 7); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(176,58,46,0.85)';
+    ctx.beginPath(); ctx.moveTo(23, -18); ctx.lineTo(23, -6); ctx.lineTo(11, -18); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    glint(ctx, 1048, 368, t, 1.7);
   }
 }
 
@@ -768,6 +797,61 @@ function drawWorkbench(ctx, F, t) {
   ctx.beginPath(); ctx.ellipse(x + 222, topY + 46, 26, 17, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = '#3f6b5c'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.ellipse(x + 222, topY + 46, 17, 11, 0, 0, Math.PI * 2); ctx.stroke();
+
+  // half-open spares drawer pulled out under the bench top
+  const bx0 = x + 62, bx1 = x + 182, fx0 = x + 48, fx1 = x + 196;
+  const backY = topY + 17, lipY = topY + 42, faceBot = topY + 64;
+  shadowEllipse(ctx, (fx0 + fx1) / 2, faceBot + 7, (fx1 - fx0) / 2, 8, 0.45);
+  // tray sides + dark interior
+  ctx.fillStyle = '#54391f';
+  ctx.beginPath();
+  ctx.moveTo(bx0, backY); ctx.lineTo(fx0, lipY); ctx.lineTo(fx0, faceBot); ctx.lineTo(bx0, faceBot - 12);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(bx1, backY); ctx.lineTo(fx1, lipY); ctx.lineTo(fx1, faceBot); ctx.lineTo(bx1, faceBot - 12);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = grad(ctx, 0, backY, 0, lipY, [[0, '#17110a'], [1, '#33241a']]);
+  ctx.beginPath();
+  ctx.moveTo(bx0, backY); ctx.lineTo(bx1, backY); ctx.lineTo(fx1, lipY); ctx.lineTo(fx0, lipY);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,180,0.28)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(bx0, backY); ctx.lineTo(bx1, backY); ctx.stroke();
+
+  if (!F.workbenchSearched) {
+    // horseshoe magnet, red with bright pole tips
+    ctx.save(); ctx.translate(x + 98, topY + 31); ctx.rotate(-0.5); ctx.scale(1, 0.72);
+    ctx.strokeStyle = '#b03a2e'; ctx.lineWidth = 10; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.arc(0, 0, 14, Math.PI * 0.95, Math.PI * 2.05); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-14, 1); ctx.lineTo(-14, 13); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, 1); ctx.lineTo(14, 13); ctx.stroke();
+    ctx.strokeStyle = '#d8dee2'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(-14, 9); ctx.lineTo(-14, 15); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, 9); ctx.lineTo(14, 15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,220,200,0.5)'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, 17, Math.PI * 1.15, Math.PI * 1.6); ctx.stroke();
+    ctx.restore();
+    // dry battery lying beside it
+    ctx.save(); ctx.translate(x + 152, topY + 31); ctx.rotate(0.14);
+    ctx.fillStyle = grad(ctx, 0, -8, 0, 8, [[0, '#2e6b6a'], [0.5, '#1d4a52'], [1, '#122a3a']]);
+    rr(ctx, -19, -8, 38, 16, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,16,20,0.7)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = C.brass; ctx.fillRect(12, -8, 7, 16);
+    ctx.fillStyle = '#d8dee2'; rr(ctx, 19, -3.4, 5, 6.8, 2); ctx.fill();
+    txt(ctx, '+', -9, 0.5, 13, C.cream, 'center', true);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-16, -6, 30, 3);
+    ctx.restore();
+    glint(ctx, x + 84, topY + 22, t, 0.4);
+    glint(ctx, x + 168, topY + 24, t, 2.9);
+  }
+
+  // drawer front + pull
+  woodPlanks(ctx, fx0, lipY, fx1 - fx0, faceBot - lipY, '#6b4a2f', false, 22, 139);
+  ctx.strokeStyle = '#2c1c0e'; ctx.lineWidth = 2.4;
+  rr(ctx, fx0, lipY, fx1 - fx0, faceBot - lipY, 3); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,225,180,0.18)'; ctx.fillRect(fx0, lipY, fx1 - fx0, 3);
+  txt(ctx, 'SPARES', (fx0 + fx1) / 2 - 34, lipY + 12, 10.5, 'rgba(244,234,210,0.85)', 'center', true);
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc((fx0 + fx1) / 2 + 30, lipY + 7, 11, 0.15, Math.PI - 0.15); ctx.stroke();
 }
 
 export function gear(ctx, x, y, r, ang) {
@@ -854,6 +938,43 @@ function drawPuddle(ctx, F, t) {
     ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(-13, 1, 5, 4.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+  }
+
+  // drain grate at the puddle's right end
+  const gx = 738, gy = cy + 2;
+  ctx.fillStyle = '#141a1f';
+  ctx.beginPath(); ctx.ellipse(gx, gy, 47, 15.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#59636c'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.ellipse(gx, gy, 47, 15.5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(gx, gy, 43, 13, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = '#05090d'; ctx.fillRect(gx - 44, gy - 14, 88, 28);
+  for (let i = -3; i <= 3; i++) {
+    const barX = gx + i * 12;
+    ctx.fillStyle = grad(ctx, barX - 3, 0, barX + 3, 0, [[0, '#7d8b92'], [0.5, '#39424b'], [1, '#1c2126']]);
+    ctx.fillRect(barX - 3, gy - 14, 6, 28);
+  }
+  ctx.fillStyle = 'rgba(190,225,240,0.20)'; ctx.fillRect(gx - 44, gy - 13, 88, 4);
+  ctx.restore();
+  rivets(ctx, gx - 40, gy, 80, 0, 2, '#8a959e');
+
+  if (!F.drainFished) {
+    // a small tin key glinting in the water beside the grate
+    const kx = 682, ky = cy + 9;
+    const cyc = (t * 0.5) % 1;
+    ctx.strokeStyle = `rgba(200,235,248,${0.55 * (1 - cyc)})`; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(kx + 12, ky + 2, 8 + cyc * 30, 2.4 + cyc * 7, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.translate(kx, ky); ctx.rotate(-0.22);
+    ctx.strokeStyle = '#c9d2d8'; ctx.lineWidth = 3.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, 6.4, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(30, 0); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(23, 0); ctx.lineTo(23, 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(29, 8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, 0, 6.4, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke();
+    ctx.restore();
+    glint(ctx, kx + 30, ky - 6, t, 0.9);
   }
 }
 

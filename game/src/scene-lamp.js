@@ -14,6 +14,7 @@ export const HOTSPOTS = [
   { id: 'stairsDown', x: 32,  y: 396, w: 158, h: 228, label: 'Stairs down' },
   { id: 'shutter',   x: 282,  y: 68,  w: 200, h: 134, label: 'Storm shutter' },
   { id: 'gallery',   x: 36,   y: 56,  w: 1208, h: 62, label: 'Glass gallery' },
+  { id: 'signalHatch', x: 836, y: 140, w: 150, h: 300, label: 'Signal room hatch' },
 ];
 
 export function hotspotVisible(S, id) { return true; }
@@ -26,6 +27,7 @@ export function draw(ctx, S, t) {
   drawGallery(ctx, F, t);
   if (lit) drawBeams(ctx, t);
   drawShutters(ctx, F);
+  drawSignalHatch(ctx, F, t);
   drawFloor(ctx, F, t);
   drawStairsDown(ctx, t);
   drawReservoir(ctx, F, t);
@@ -326,6 +328,123 @@ function drawShutters(ctx, F) {
   };
   shutter(290, 76, 184, 118, F.shutterOpen ? 0.82 : 0.12, 'STORM SHUTTER');
   shutter(806, 76, 184, 118, 0.3, null);
+}
+
+// ---------------------------------------------------------- signal hatch
+function drawSignalHatch(ctx, F, t) {
+  const open = !!F.signalOpen;
+  const px = 818, py = 96, pw = 184, ph = 356; // bulkhead panel over the glass
+  shadowEllipse(ctx, px + pw / 2, py + ph + 6, pw / 2, 10, 0.45);
+  // riveted iron bulkhead the hatch is set into
+  ctx.fillStyle = grad(ctx, px, py, px + pw, py, [[0, '#33424a'], [0.45, '#42545e'], [1, '#232f37']]);
+  rr(ctx, px, py, pw, ph, 10); ctx.fill();
+  ctx.strokeStyle = '#10181d'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = 'rgba(230,242,248,0.13)'; ctx.fillRect(px + 4, py + 4, pw - 8, 4);
+  ctx.strokeStyle = 'rgba(10,16,20,0.45)'; ctx.lineWidth = 2;
+  rr(ctx, px + 9, py + 9, pw - 18, ph - 18, 8); ctx.stroke();
+  rivets(ctx, px + 16, py + 16, pw - 32, ph - 32, 5, '#7d8b92');
+  // rust weeps from the lower rivets
+  for (const rx of [px + 30, px + pw - 38]) {
+    ctx.fillStyle = 'rgba(138,74,46,0.4)';
+    ctx.fillRect(rx, py + ph - 66, 6, 52);
+  }
+
+  // stencilled sign above the door
+  const sx = px + pw / 2, sy = py + 26;
+  ctx.fillStyle = grad(ctx, sx - 66, sy - 17, sx + 66, sy + 17, [[0, '#1d3438'], [1, '#12242a']]);
+  rr(ctx, sx - 66, sy - 17, 132, 34, 5); ctx.fill();
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 2.2; ctx.stroke();
+  txt(ctx, 'SIGNAL', sx, sy + 1, 23, '#f2e7cb', 'center', true);
+  rivets(ctx, sx - 57, sy, 114, 0, 2, C.brass);
+
+  // door opening / leaf geometry (hotspot rect x836..986, y140..440)
+  const dx = 848, dy = 150, dw = 126, dh = 290;
+  // threshold sill
+  ctx.fillStyle = '#1c262e'; rr(ctx, dx - 8, dy + dh, dw + 16, 12, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(230,242,248,0.16)'; ctx.fillRect(dx - 8, dy + dh, dw + 16, 3);
+  if (open) {
+    // warm signal room beyond, light spilling out
+    ctx.fillStyle = grad(ctx, dx, dy, dx + dw, dy, [[0, '#2a1a0c'], [0.7, '#6e4416'], [1, '#a86e24']]);
+    rr(ctx, dx, dy, dw, dh, 16); ctx.fill();
+    glow(ctx, dx + dw - 18, dy + dh / 2, 170, '255,190,100', 0.5 * flicker(t, 17));
+    ctx.fillStyle = 'rgba(255,205,130,0.20)';
+    ctx.beginPath();
+    ctx.moveTo(dx + dw - 6, dy + dh);
+    ctx.lineTo(dx + dw + 62, dy + dh + 34);
+    ctx.lineTo(dx + 30, dy + dh + 34);
+    ctx.lineTo(dx + 44, dy + dh);
+    ctx.closePath(); ctx.fill();
+  }
+
+  const leaf = () => {
+    // riveted iron leaf, rounded hatch corners
+    ctx.fillStyle = grad(ctx, dx, dy, dx + dw, dy, [[0, '#4a5a62'], [0.4, '#5e707a'], [0.75, '#42545e'], [1, '#2c383f']]);
+    rr(ctx, dx, dy, dw, dh, 16); ctx.fill();
+    ctx.strokeStyle = '#10181d'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(10,16,20,0.5)'; ctx.lineWidth = 2.2;
+    rr(ctx, dx + 10, dy + 10, dw - 20, dh - 20, 12); ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,242,248,0.14)'; ctx.lineWidth = 1.6;
+    rr(ctx, dx + 13, dy + 13, dw - 26, dh - 26, 10); ctx.stroke();
+    rivets(ctx, dx + 17, dy + 17, dw - 34, dh - 34, 4, '#8a959e');
+    // horizontal stiffening ribs
+    for (const ry of [dy + 108, dy + 238]) {
+      ctx.fillStyle = 'rgba(10,16,20,0.35)'; ctx.fillRect(dx + 12, ry, dw - 24, 8);
+      ctx.fillStyle = 'rgba(230,242,248,0.16)'; ctx.fillRect(dx + 12, ry - 3, dw - 24, 3);
+    }
+    // round porthole
+    const pcx = dx + dw / 2, pcy = dy + 62;
+    ctx.fillStyle = C.brassDark; ctx.beginPath(); ctx.arc(pcx, pcy, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = open
+      ? grad(ctx, pcx, pcy - 24, pcx, pcy + 24, [[0, '#ffd98f'], [1, '#a86e24']])
+      : grad(ctx, pcx, pcy - 24, pcx, pcy + 24, [[0, '#1b4258'], [1, '#0d2438']]);
+    ctx.beginPath(); ctx.arc(pcx, pcy, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.brass; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pcx, pcy, 27, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.fillStyle = C.brass;
+      ctx.beginPath(); ctx.arc(pcx + Math.cos(a) * 27, pcy + Math.sin(a) * 27, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(235,248,255,0.55)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(pcx, pcy, 17, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
+    // wheel handle
+    const wcx = pcx, wcy = dy + 176, wr = 31;
+    ctx.save(); ctx.translate(wcx, wcy); ctx.rotate(open ? 0.7 : 0.25);
+    ctx.strokeStyle = '#232d34'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(0, 0, wr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#7d8b92'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, wr, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
+    ctx.strokeStyle = '#39464f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * wr, Math.sin(a) * wr); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = C.brassDark; ctx.beginPath(); ctx.arc(wcx, wcy, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.brass; ctx.beginPath(); ctx.arc(wcx, wcy, 5, 0, Math.PI * 2); ctx.fill();
+    if (!open) txt(ctx, 'KEEP LOCKED', pcx, dy + dh - 26, 12.5, 'rgba(242,231,203,0.85)', 'center', true);
+  };
+
+  if (open) {
+    // leaf swung ajar on its left hinge, foreshortened
+    ctx.save();
+    ctx.translate(dx, 0); ctx.transform(0.66, 0, -0.045, 1, 0, 0); ctx.translate(-dx, 0);
+    leaf();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,220,160,0.65)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(dx + dw * 0.66 - 4, dy + 14); ctx.lineTo(dx + dw * 0.66 - 17, dy + dh - 14); ctx.stroke();
+    padlock(ctx, dx + dw + 2, dy + 148, 26, true);
+  } else {
+    leaf();
+    // hinges on the left, hasp + padlock on the right
+    for (const hy of [dy + 44, dy + dh - 58]) {
+      ctx.fillStyle = '#232d34'; rr(ctx, dx - 7, hy, 16, 30, 4); ctx.fill();
+      rivets(ctx, dx + 1, hy + 7, 0, 16, 1, '#8a959e');
+    }
+    ctx.fillStyle = '#232d34'; rr(ctx, dx + dw - 22, dy + 122, 30, 20, 4); ctx.fill();
+    ctx.strokeStyle = '#10181d'; ctx.lineWidth = 2; ctx.stroke();
+    padlock(ctx, dx + dw - 7, dy + 156, 36, false);
+  }
 }
 
 // ------------------------------------------------------------------ floor

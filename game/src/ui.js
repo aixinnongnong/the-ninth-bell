@@ -29,6 +29,8 @@ export const INV = { x: 148, y: 648, slot: 64, gap: 8 };
 const KEYPAD = { x: 455, y: 118, w: 370, h: 478 };
 const DIAL = { x: 340, y: 138, w: 600, h: 438 };
 const SYMBOLS = { x: 340, y: 148, w: 600, h: 418 };
+const TUNE = { x: 340, y: 138, w: 600, h: 438 };
+const MORSE = { x: 340, y: 138, w: 600, h: 438 };
 const NOTEBOOK = { x: 238, y: 78, w: 804, h: 546 };
 const LOGBOOK = { x: 188, y: 98, w: 904, h: 508 };
 
@@ -95,6 +97,13 @@ function fitText(ctx, str, x, y, maxW, size, color, align = 'center', font = FON
 function mmss(seconds) {
   const s = Math.max(0, Math.floor(seconds || 0));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+// Keeper's log pages collected so far (page1..page6 flags).
+function pageCount(S) {
+  const f = S.flags || {};
+  let n = 0;
+  for (let i = 1; i <= 6; i++) if (f[`page${i}`]) n++;
+  return n;
 }
 // story.js tables may be maps or arrays; normalise defensively.
 function lookup(table, id) {
@@ -337,6 +346,45 @@ function drawItemIcon(ctx, id, cx, cy, s, S, t) {
       ctx.moveTo(13, 10); ctx.quadraticCurveTo(21, 16, 17, 21); ctx.stroke();
       break;
     }
+    case 'magnet': {
+      // red horseshoe magnet, legs down, silver pole tips
+      const shoe = (col, w) => {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        ctx.moveTo(-13, 16); ctx.lineTo(-13, -2);
+        ctx.arc(0, -2, 13, Math.PI, 0);
+        ctx.lineTo(13, 16); ctx.stroke();
+      };
+      shoe('#8c3a2b', 13.5); // dark outline pass
+      shoe(C.red, 11);
+      for (const sx of [-18.5, 7.5]) // silver tips
+        fillRR(ctx, sx, 7, 11, 11, 1.5, C.silver, '#8fa3ab', 1.2);
+      path(ctx, [-13, -11, -13, 4], 'rgba(255,255,255,0.35)', 2.6); // sheen
+      break;
+    }
+    case 'battery': {
+      ctx.rotate(-0.12);
+      fillRR(ctx, -6, -22, 12, 6, 2, C.brass, C.brassDark, 1.2); // top terminal
+      fillRR(ctx, -12, -16, 24, 37, 4, '#26363f', C.iron, 1.6); // dark cell body
+      ctx.fillStyle = C.brass; ctx.fillRect(-12, 15, 24, 6); // base terminal band
+      fillRR(ctx, -12, -5, 24, 16, 1, C.amber); // label
+      path(ctx, [2, -3, -3.5, 3.5, 0.5, 3.5, -2, 9.5, 4, 1.5, 0.5, 1.5],
+        null, 1, C.ink); // lightning bolt on the label
+      text(ctx, '+', 0, -10.5, 9, C.paper, 'center', FONT, 'bold');
+      break;
+    }
+    case 'medal': {
+      // ribbon: two tails meeting at the medallion
+      path(ctx, [-14, -22, -3, -22, 1, -3, -7, -1], null, 1, C.red);
+      path(ctx, [14, -22, 3, -22, -1, -3, 7, -1], null, 1, C.seafoamDim);
+      path(ctx, [-8.5, -22, -6, -22, -2, -2, -4.5, -1.5], null, 1, C.paperDim);
+      path(ctx, [8.5, -22, 6, -22, 2, -2, 4.5, -1.5], null, 1, C.paperDim);
+      circ(ctx, 0, -3, 3.4, C.brass, C.brassDark, 1.2); // suspension ring
+      circ(ctx, 0, 9, 15, C.amber, C.brassDark, 2); // gold medallion
+      circ(ctx, 0, 9, 11, null, 'rgba(125,90,34,0.65)', 1.4);
+      drawBellGlyph(ctx, 0, 9.5, 6.5, C.brassDark);
+      circ(ctx, -5.5, 3.5, 2.6, 'rgba(255,243,196,0.8)'); // glint
+      break;
+    }
     default: { // unknown item: labelled parcel
       fillRR(ctx, -14, -12, 28, 24, 3, C.wood, C.woodDark, 1.5);
       path(ctx, [-14, 0, 14, 0], C.paperDim, 2);
@@ -348,11 +396,27 @@ function drawItemIcon(ctx, id, cx, cy, s, S, t) {
 }
 
 // ---------------------------------------------------------------- inventory
+// Slot geometry for a given item count: the classic 64px slots while they
+// fit (15 across x148..1272), then slot and gap shrink together so every
+// item still fits the bar (slot stays near 44px or above for sane counts).
+export function invGeom(count) {
+  const avail = 1272 - INV.x;
+  if (count <= 15) return { x: INV.x, y: INV.y, slot: INV.slot, gap: INV.gap };
+  for (const gap of [8, 6, 4]) {
+    const slot = Math.floor((avail - (count - 1) * gap) / count);
+    if (slot >= 44)
+      return { x: INV.x, y: INV.y + (INV.slot - slot) / 2, slot, gap };
+  }
+  const gap = 4; // very large counts: fit wins over the ~44px floor
+  const slot = Math.max(24, Math.floor((avail - (count - 1) * gap) / count));
+  return { x: INV.x, y: INV.y + (INV.slot - slot) / 2, slot, gap };
+}
 export function invSlotAt(S, x, y) {
   const items = S.items || [];
+  const g = invGeom(items.length);
   for (let i = 0; i < items.length; i++) {
-    const sx = INV.x + i * (INV.slot + INV.gap);
-    if (x >= sx && x < sx + INV.slot && y >= INV.y && y < INV.y + INV.slot) return items[i];
+    const sx = g.x + i * (g.slot + g.gap);
+    if (x >= sx && x < sx + g.slot && y >= g.y && y < g.y + g.slot) return items[i];
   }
   return null;
 }
@@ -365,25 +429,26 @@ export function drawInventory(ctx, S, t, hoverId) {
   text(ctx, S.selected ? 'click a place to use it' : 'click an item, then a place',
     22, ROOM_BOTTOM + 52, 11, 'rgba(203,189,156,0.6)');
   const items = S.items || [];
+  const g = invGeom(items.length);
   const slotCount = Math.max(12, items.length);
   for (let i = 0; i < slotCount; i++) {
-    const sx = INV.x + i * (INV.slot + INV.gap);
-    if (sx + INV.slot > W - 8) break;
+    const sx = g.x + i * (g.slot + g.gap);
+    if (sx + g.slot > W - 8) break;
     const id = items[i];
     const selected = id && S.selected === id;
     const hovered = id && hoverId === id && !selected;
-    fillRR(ctx, sx, INV.y, INV.slot, INV.slot, 9,
+    fillRR(ctx, sx, g.y, g.slot, g.slot, Math.min(9, g.slot * 0.16),
       selected ? 'rgba(242,176,78,0.20)' : id ? 'rgba(232,220,192,0.06)' : C.faint,
       selected ? C.amber : hovered ? C.seafoam : C.line, selected ? 2.4 : 1.2);
     if (selected) { // pulsing outer ring
       ctx.strokeStyle = `rgba(242,176,78,${(0.45 + 0.3 * Math.sin(t * 4)).toFixed(3)})`;
-      ctx.lineWidth = 2; rr(ctx, sx - 3, INV.y - 3, INV.slot + 6, INV.slot + 6, 11); ctx.stroke();
+      ctx.lineWidth = 2; rr(ctx, sx - 3, g.y - 3, g.slot + 6, g.slot + 6, 11); ctx.stroke();
     }
-    if (id) drawItemIcon(ctx, id, sx + INV.slot / 2, INV.y + INV.slot / 2, 50, S, t);
+    if (id) drawItemIcon(ctx, id, sx + g.slot / 2, g.y + g.slot / 2, 50 * g.slot / INV.slot, S, t);
   }
   const labelId = S.selected || hoverId; // name label above the bar
   if (labelId && items.includes(labelId)) {
-    const cx = INV.x + items.indexOf(labelId) * (INV.slot + INV.gap) + INV.slot / 2;
+    const cx = g.x + items.indexOf(labelId) * (g.slot + g.gap) + g.slot / 2;
     const name = itemName(labelId);
     ctx.font = `bold 14px ${FONT}`;
     const w = ctx.measureText(name).width + 26;
@@ -487,8 +552,10 @@ function drawKeypad(ctx, S, t) {
     circ(ctx, sx, sy, 6, C.brass);
     path(ctx, [sx - 4, sy, sx + 4, sy], C.brassDark, 1.6);
   }
-  text(ctx, 'LAMP ROOM DOOR', p.x + p.w / 2, p.y + 42, 21, C.amber, 'center', SERIF, 'bold');
-  text(ctx, 'four digits · keeper’s code', p.x + p.w / 2, p.y + 68, 13, C.paperDim, 'center');
+  fitText(ctx, S.overlay.title || 'LAMP ROOM DOOR', p.x + p.w / 2, p.y + 42,
+    p.w - 110, 21, C.amber, 'center', SERIF, 'bold');
+  fitText(ctx, S.overlay.subtitle || 'four digits · keeper’s code', p.x + p.w / 2,
+    p.y + 68, p.w - 80, 13, C.paperDim, 'center');
   const entry = String(S.overlay.entry ?? '');
   fillRR(ctx, p.x + 55, p.y + 86, p.w - 110, 56, 9, '#0a141c', C.brassDark, 1.6);
   for (let i = 0; i < 4; i++) {
@@ -528,9 +595,10 @@ function drawDial(ctx, S, t) {
   dim(ctx);
   const p = DIAL;
   panel(ctx, p);
-  text(ctx, 'WARDROBE LOCK', p.x + p.w / 2, p.y + 44, 22, C.amber, 'center', SERIF, 'bold');
-  text(ctx, 'three brass wheels · what did the keeper count?',
-    p.x + p.w / 2, p.y + 72, 13.5, C.paperDim, 'center');
+  fitText(ctx, S.overlay.title || 'WARDROBE LOCK', p.x + p.w / 2, p.y + 44,
+    p.w - 110, 22, C.amber, 'center', SERIF, 'bold');
+  fitText(ctx, S.overlay.subtitle || 'three brass wheels · what did the keeper count?',
+    p.x + p.w / 2, p.y + 72, p.w - 80, 13.5, C.paperDim, 'center');
   const dials = S.overlay.dials || [0, 0, 0];
   for (let i = 0; i < 3; i++) {
     const cx = p.x + p.w / 2 + (i - 1) * 168;
@@ -661,9 +729,11 @@ function drawNotebook(ctx, S, t) {
     path(ctx, [p.x + 28, y, p.x + p.w - 28, y], 'rgba(90,120,140,0.25)', 1);
   path(ctx, [p.x + 64, p.y + 84, p.x + 64, p.y + p.h - 20], 'rgba(217,106,85,0.5)', 1);
   text(ctx, 'NOTEBOOK', p.x + 84, p.y + 44, 24, C.woodDark, 'left', SERIF, 'bold');
-  text(ctx, 'clues you have found — scroll with the wheel', p.x + 84, p.y + 72, 13, '#7a6a4d');
+  text(ctx, 'clues you have found — scroll with the wheel', p.x + 84, p.y + 70, 13, '#7a6a4d');
+  text(ctx, `log pages found: ${pageCount(S)} / 6`, p.x + 84, p.y + 92, 12.5,
+    C.brassDark, 'left', FONT, 'bold');
   const clueIds = S.clues || [];
-  const viewX = p.x + 84, viewY = p.y + 96, viewW = p.w - 140, viewH = p.h - 124;
+  const viewX = p.x + 84, viewY = p.y + 112, viewW = p.w - 140, viewH = p.h - 140;
   ctx.save();
   ctx.beginPath(); ctx.rect(viewX - 6, viewY, viewW + 12, viewH); ctx.clip();
   let y = viewY + 16 - (S.overlay.scroll || 0);
@@ -749,6 +819,131 @@ function drawLogbook(ctx, S, t) {
   drawClose(ctx, p, true);
 }
 
+// --- wireless tuning ------------------------------------------------------
+export function tuneButtons() {
+  return [
+    { action: 'minus', x: TUNE.x + 40, y: TUNE.y + 342, w: 120, h: 52 },
+    { action: 'lock', x: TUNE.x + TUNE.w / 2 - 95, y: TUNE.y + 342, w: 190, h: 52 },
+    { action: 'plus', x: TUNE.x + TUNE.w - 160, y: TUNE.y + 342, w: 120, h: 52 },
+    { action: 'close', ...closeButton(TUNE) },
+  ];
+}
+function drawTune(ctx, S, t) {
+  dim(ctx);
+  const p = TUNE, cx = p.x + p.w / 2;
+  panel(ctx, p);
+  text(ctx, 'WIRELESS SET', cx, p.y + 44, 22, C.amber, 'center', SERIF, 'bold');
+  text(ctx, 'tune to the coast station', cx, p.y + 72, 13.5, C.paperDim, 'center');
+  const freq = S.overlay.freq ?? 118.0;
+  const target = S.overlay.target ?? 121.5;
+  const closeness = Math.max(0, 1 - Math.abs(freq - target) / 20);
+  // frequency readout
+  fillRR(ctx, cx - 140, p.y + 90, 280, 62, 10, '#0a141c', C.brassDark, 1.6);
+  text(ctx, freq.toFixed(1), cx - 26, p.y + 122, 40, C.seafoam, 'center', SERIF, 'bold');
+  text(ctx, 'MHz', cx + 78, p.y + 128, 16, C.paperDim, 'center', FONT, 'bold');
+  // dial band 100..140 with ticks and needle
+  const bandX = p.x + 60, bandW = p.w - 120, bandY = p.y + 176, bandH = 48;
+  fillRR(ctx, bandX, bandY, bandW, bandH, 8, '#0a141c', C.brassDark, 1.4);
+  for (let f = 100; f <= 140; f += 2) {
+    const tx = bandX + ((f - 100) / 40) * bandW;
+    const major = f % 10 === 0;
+    path(ctx, [tx, bandY + bandH, tx, bandY + bandH - (major ? 16 : 8)],
+      major ? C.paperDim : 'rgba(203,189,156,0.45)', major ? 1.8 : 1.2);
+    if (major) text(ctx, String(f), tx, bandY + bandH + 16, 12, C.paperDim, 'center');
+  }
+  // static speckle, thinning as the signal strengthens
+  const speckle = Math.round((1 - closeness) * 110);
+  for (let i = 0; i < speckle; i++) {
+    const seed = i * 131 + Math.floor(t * 7) * 977;
+    const fx = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
+    const fy = Math.abs(Math.sin(seed * 78.233) * 12543.123) % 1;
+    circ(ctx, bandX + 4 + fx * (bandW - 8), bandY + 4 + fy * (bandH - 20),
+      1.3, 'rgba(232,220,192,0.5)');
+  }
+  const needleX = bandX + ((Math.max(100, Math.min(140, freq)) - 100) / 40) * bandW;
+  path(ctx, [needleX, bandY + 4, needleX, bandY + bandH - 4], C.amber, 2.6);
+  path(ctx, [needleX, bandY + 12, needleX - 7, bandY + 2, needleX + 7, bandY + 2],
+    null, 1, C.amber);
+  // signal-strength bars
+  const litBars = Math.round(closeness * 5);
+  text(ctx, 'SIGNAL', cx - 118, p.y + 292, 12, C.paperDim, 'right', FONT, 'bold');
+  for (let i = 0; i < 5; i++) {
+    const bh = 10 + i * 6;
+    fillRR(ctx, cx - 100 + i * 30, p.y + 306 - bh, 20, bh, 3,
+      i < litBars ? (litBars >= 5 ? C.seafoam : C.amber) : 'rgba(232,220,192,0.12)',
+      i < litBars ? null : C.line, 1);
+  }
+  if (Math.abs(freq - target) <= 0.5)
+    text(ctx, 'a voice through the static…', cx + 118, p.y + 292, 13,
+      C.seafoam, 'left', FONT, '600');
+  for (const b of tuneButtons()) {
+    if (b.action === 'close') continue;
+    if (b.action === 'lock') {
+      fillRR(ctx, b.x, b.y, b.w, b.h, 26, 'rgba(242,176,78,0.22)', C.amber, 1.8);
+      text(ctx, 'LOCK ON', b.x + b.w / 2, b.y + b.h / 2 + 1, 19, C.amber, 'center', FONT, 'bold');
+    } else {
+      fillRR(ctx, b.x, b.y, b.w, b.h, 12, 'rgba(232,220,192,0.07)', C.line, 1.2);
+      text(ctx, b.action === 'minus' ? '− 0.5' : '+ 0.5', b.x + b.w / 2,
+        b.y + b.h / 2 + 1, 19, C.paper, 'center', FONT, 'bold');
+    }
+  }
+  drawClose(ctx, p);
+}
+
+// --- morse key ------------------------------------------------------------
+export function morseButtons() {
+  return [
+    { action: 'dot', x: MORSE.x + 50, y: MORSE.y + 288, w: 180, h: 84 },
+    { action: 'dash', x: MORSE.x + 250, y: MORSE.y + 288, w: 180, h: 84 },
+    { action: 'clear', x: MORSE.x + 450, y: MORSE.y + 288, w: 100, h: 84 },
+    { action: 'close', ...closeButton(MORSE) },
+  ];
+}
+function drawMorse(ctx, S, t) {
+  dim(ctx);
+  const p = MORSE, cx = p.x + p.w / 2;
+  panel(ctx, p);
+  text(ctx, 'MORSE KEY', cx, p.y + 44, 22, C.amber, 'center', SERIF, 'bold');
+  text(ctx, 'send the distress call', cx, p.y + 72, 13.5, C.paperDim, 'center');
+  // the SOS card
+  fillRR(ctx, cx - 170, p.y + 90, 340, 76, 10, C.paper, C.woodDark, 1.4);
+  text(ctx, 'SOS', cx, p.y + 114, 28, C.woodDark, 'center', SERIF, 'bold');
+  text(ctx, '··· −−− ···', cx, p.y + 146, 20, C.red, 'center', FONT, 'bold');
+  // entry readout strip
+  const entry = String(S.overlay.entry ?? '');
+  fillRR(ctx, p.x + 60, p.y + 190, p.w - 120, 62, 10, '#0a141c', C.brassDark, 1.6);
+  if (!entry) {
+    ctx.save(); ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 3);
+    text(ctx, 'tap DOT and DASH to key the call…', cx, p.y + 222, 14.5,
+      C.paperDim, 'center');
+    ctx.restore();
+  } else {
+    const step = Math.min(38, (p.w - 160) / entry.length);
+    const scale = step / 38;
+    let gx = cx - ((entry.length - 1) * step) / 2;
+    for (const ch of entry) {
+      if (ch === '.') circ(ctx, gx, p.y + 221, Math.max(3, 7 * scale), C.seafoam);
+      else fillRR(ctx, gx - 13 * scale, p.y + 221 - 3.5 * scale,
+        26 * scale, 7 * scale, 3.5 * scale, C.seafoam);
+      gx += step;
+    }
+  }
+  for (const b of morseButtons()) {
+    if (b.action === 'close') continue;
+    if (b.action === 'clear') {
+      fillRR(ctx, b.x, b.y, b.w, b.h, 12, 'rgba(232,220,192,0.07)', C.line, 1.2);
+      text(ctx, 'CLEAR', b.x + b.w / 2, b.y + b.h / 2 + 1, 15, C.red, 'center', FONT, 'bold');
+    } else {
+      fillRR(ctx, b.x, b.y, b.w, b.h, 14, 'rgba(127,216,192,0.12)', C.seafoamDim, 1.6);
+      if (b.action === 'dot') circ(ctx, b.x + b.w / 2, b.y + 30, 9, C.seafoam);
+      else fillRR(ctx, b.x + b.w / 2 - 22, b.y + 26, 44, 9, 4.5, C.seafoam);
+      text(ctx, b.action.toUpperCase(), b.x + b.w / 2, b.y + 62, 16,
+        C.paper, 'center', FONT, 'bold');
+    }
+  }
+  drawClose(ctx, p);
+}
+
 // --- intro / ending -------------------------------------------------------
 function drawIntro(ctx, S, t) {
   dim(ctx, 0.78);
@@ -787,15 +982,20 @@ function drawEnding(ctx, S, t) {
     ['HINTS', String(S.hintsUsed ?? fs.hints ?? 0)],
     ['MOVES', String(S.moves ?? fs.moves ?? 0)],
   ];
+  stats.push(['PAGES', `${pageCount(S)}/6`]);
+  if (S.flags && S.flags.morseSent) stats.push(['RADIO', 'SOS ✓']);
   if (fs.grade || fs.score != null) stats.push(['GRADE', String(fs.grade ?? fs.score)]);
-  const cardW = Math.max(430, stats.length * 128);
+  const perStat = stats.length > 4 ? 112 : 128;
+  const cardW = Math.min(W - 80, Math.max(430, stats.length * perStat));
   const cardX = cx - cardW / 2, cardY = Math.max(y + 18, 430);
   fillRR(ctx, cardX, cardY, cardW, 86, 14, C.inkPanel, C.brassDark, 1.6);
   stats.forEach(([label, value], i) => {
     const sx = cardX + (cardW / stats.length) * (i + 0.5);
     text(ctx, label, sx, cardY + 24, 12, C.paperDim, 'center', FONT, 'bold');
-    text(ctx, value, sx, cardY + 56, label === 'GRADE' ? 32 : 26,
-      label === 'GRADE' ? C.amber : C.paper, 'center', SERIF, 'bold');
+    fitText(ctx, value, sx, cardY + 56, cardW / stats.length - 14,
+      label === 'GRADE' ? 32 : 26,
+      label === 'GRADE' ? C.amber : label === 'RADIO' ? C.seafoam : C.paper,
+      'center', SERIF, 'bold');
     if (i > 0) {
       ctx.fillStyle = C.line;
       ctx.fillRect(cardX + (cardW / stats.length) * i, cardY + 16, 1, 54);
@@ -813,6 +1013,8 @@ export function drawOverlay(ctx, S, t) {
     case 'keypad': drawKeypad(ctx, S, t); break;
     case 'dial': drawDial(ctx, S, t); break;
     case 'symbols': drawSymbols(ctx, S, t); break;
+    case 'tune': drawTune(ctx, S, t); break;
+    case 'morse': drawMorse(ctx, S, t); break;
     case 'notebook': drawNotebook(ctx, S, t); break;
     case 'logbook': drawLogbook(ctx, S, t); break;
     case 'intro': drawIntro(ctx, S, t); break;

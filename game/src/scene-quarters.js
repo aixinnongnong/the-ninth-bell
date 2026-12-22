@@ -68,7 +68,7 @@ export function draw(ctx, S, t) {
   drawPainting(ctx);
   drawPlaque(ctx);
   drawChart(ctx);
-  drawBed(ctx);
+  drawBed(ctx, F, t);
   drawWashstand(ctx);
   drawWardrobe(ctx, F);
   drawStairs(ctx, F, t);
@@ -503,8 +503,20 @@ function drawChart(ctx) {
   ctx.restore();
 }
 
+function glint(ctx, x, y, t, ph = 0) {
+  const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.6 + ph));
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,246,215,${a})`; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  const r = 6 + 4 * a;
+  ctx.beginPath();
+  ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+  ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+  ctx.stroke();
+  ctx.restore();
+}
+
 // ------------------------------------------------------------------ bed
-function drawBed(ctx) {
+function drawBed(ctx, F, t) {
   const x = 38, y = 468;
   shadowEllipse(ctx, x + 158, 606, 168, 14, 0.45);
   // headboard + footboard
@@ -522,6 +534,20 @@ function drawBed(ctx) {
   ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 1.4;
   for (let i = 1; i < 7; i++) {
     ctx.beginPath(); ctx.moveTo(x + 22 + i * 39, y + 54); ctx.lineTo(x + 22 + i * 39, y + 84); ctx.stroke();
+  }
+  // a log page peeking out from under the pillow (drawn first, pillow tucks it in)
+  if (!F.page2) {
+    ctx.save(); ctx.translate(x + 104, y + 66); ctx.rotate(0.32);
+    ctx.fillStyle = grad(ctx, 0, -17, 0, 17, [[0, '#f2e7cb'], [1, '#d8c69c']]);
+    ctx.fillRect(-24, -17, 48, 34);
+    ctx.strokeStyle = 'rgba(90,70,40,0.65)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(-24, -17, 48, 34);
+    ctx.strokeStyle = 'rgba(50,60,90,0.65)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.moveTo(-18, 2 + i * 6); ctx.lineTo(12 - i * 6, 2 + i * 6); ctx.stroke();
+    }
+    ctx.restore();
+    glint(ctx, x + 94, y + 79, t, 2.2);
   }
   // pillow, dented
   ctx.fillStyle = grad(ctx, x + 30, y + 22, x + 30, y + 62, [[0, '#f4eedd'], [1, '#cfc0a0']]);
@@ -1083,4 +1109,22 @@ function drawDesk(ctx, F, t) {
   ctx.strokeStyle = 'rgba(255,240,210,0.5)'; ctx.lineWidth = 1.6; ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(lx - 8, ly - 44); ctx.bezierCurveTo(lx - 11, ly - 60, lx - 6, ly - 74, lx - 5, ly - 88); ctx.stroke();
+
+  // a loose log page slipped from the drawer, propped at the desk's left end
+  if (F.drawerOpen && !F.page1) {
+    ctx.save(); ctx.translate(x + 30, topY - 26); ctx.rotate(-0.09);
+    shadowEllipse(ctx, 3, 27, 27, 5, 0.4);
+    ctx.fillStyle = grad(ctx, 0, -27, 0, 27, [[0, '#f6edd4'], [1, '#dcc9a0']]);
+    ctx.fillRect(-24, -27, 48, 54);
+    ctx.strokeStyle = 'rgba(90,70,40,0.65)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(-24, -27, 48, 54);
+    ctx.strokeStyle = 'rgba(50,60,90,0.65)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath(); ctx.moveTo(-17, -16 + i * 7); ctx.lineTo(14 - (i % 3) * 6, -16 + i * 7); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(176,58,46,0.85)';
+    ctx.beginPath(); ctx.moveTo(24, 27); ctx.lineTo(24, 13); ctx.lineTo(10, 27); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    glint(ctx, x + 8, topY - 52, t, 1.1);
+  }
 }

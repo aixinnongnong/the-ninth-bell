@@ -7,10 +7,11 @@ import { createState, interact, useItem, solveOverlay, requestHint, score, say }
 import { draw as drawQuarters, HOTSPOTS as HS_QUARTERS } from './scene-quarters.js';
 import { draw as drawCellar, HOTSPOTS as HS_CELLAR } from './scene-cellar.js';
 import { draw as drawLamp, HOTSPOTS as HS_LAMP } from './scene-lamp.js';
+import { draw as drawSignal, HOTSPOTS as HS_SIGNAL } from './scene-signal.js';
 import {
   drawTopBar, drawInventory, drawMessage, drawHoverLabel, drawOverlay,
   BUTTONS, invSlotAt, keypadButtons, dialButtons, symbolButtons,
-  notebookButtons, logbookButtons,
+  notebookButtons, logbookButtons, tuneButtons, morseButtons,
 } from './ui.js';
 import { createAudio } from './audio.js';
 import { stageShot } from './shots.js';
@@ -33,6 +34,7 @@ const SCENES = {
   quarters: { draw: drawQuarters, hotspots: HS_QUARTERS },
   cellar: { draw: drawCellar, hotspots: HS_CELLAR },
   lamp: { draw: drawLamp, hotspots: HS_LAMP },
+  signal: { draw: drawSignal, hotspots: HS_SIGNAL },
 };
 
 function resize() {
@@ -136,8 +138,8 @@ function overlayClick(x, y) {
     if (!b) return true;
     if (b.action === 'close') { S.overlay = null; audio.play('click'); return true; }
     if (b.action === 'open') {
-      if (o.dials.join('') === o.code.join('')) { S.overlay = null; act(solveOverlay(S, 'dial')); }
-      else { audio.play('error'); say(S, 'The dials turn, the bolt does not. The clock knows this number.'); announce(); }
+      if (o.dials.join('') === o.code.join('')) { const kind = o.kind || 'dial'; S.overlay = null; act(solveOverlay(S, kind)); }
+      else { audio.play('error'); say(S, o.kind === 'safe' ? 'The dials turn, the bolt does not. The shore remembered this number — did you?' : 'The dials turn, the bolt does not. The clock knows this number.'); announce(); }
       return true;
     }
     const i = Number(b.action.slice(-1));
@@ -156,6 +158,43 @@ function overlayClick(x, y) {
     if (o.entry.length === o.seq.length) {
       if (o.entry.join() === o.seq.join()) { S.overlay = null; act(solveOverlay(S, 'symbols')); }
       else { o.entry = []; audio.play('error'); say(S, 'Wrong order. The logbook margin doodles it plainly.'); announce(); }
+    }
+    return true;
+  }
+  if (o.type === 'tune') {
+    const b = buttonAt(tuneButtons(), x, y);
+    if (!b) return true;
+    if (b.action === 'close') { S.overlay = null; audio.play('click'); return true; }
+    if (b.action === 'minus' || b.action === 'plus') {
+      const d = b.action === 'plus' ? 0.5 : -0.5;
+      o.freq = Math.round(Math.min(140, Math.max(100, o.freq + d)) * 10) / 10;
+      audio.play('dialClick');
+      return true;
+    }
+    if (b.action === 'lock') {
+      if (Math.abs(o.freq - o.target) < 0.01) { S.overlay = null; act(solveOverlay(S, 'tune')); }
+      else { audio.play('error'); say(S, 'Only static answers there. The coast station listens on 121.5 — the pinned note said so.'); announce(); }
+      return true;
+    }
+    return true;
+  }
+  if (o.type === 'morse') {
+    const b = buttonAt(morseButtons(), x, y);
+    if (!b) return true;
+    if (b.action === 'close') { S.overlay = null; audio.play('click'); return true; }
+    if (b.action === 'clear') { o.entry = ''; audio.play('click'); return true; }
+    if (b.action === 'dot' || b.action === 'dash') {
+      o.entry += b.action === 'dot' ? '.' : '-';
+      audio.play('keypadBeep');
+      const target = '...---...';
+      if (o.entry === target) { S.overlay = null; act(solveOverlay(S, 'morse')); }
+      else if (!target.startsWith(o.entry)) {
+        o.entry = '';
+        audio.play('error');
+        say(S, 'The key stumbles — that is not SOS. Three short, three long, three short. Again, keeper.');
+        announce();
+      }
+      return true;
     }
     return true;
   }
@@ -249,6 +288,19 @@ window.addEventListener('keydown', (ev) => {
       const o = S.overlay;
       if (o.entry === o.code) { S.overlay = null; act(solveOverlay(S, 'keypad')); }
       else { o.entry = ''; audio.play('error'); }
+    }
+    if (S.overlay && S.overlay.type === 'tune' && (k === 'arrowleft' || k === 'arrowright')) {
+      const o = S.overlay;
+      o.freq = Math.round(Math.min(140, Math.max(100, o.freq + (k === 'arrowright' ? 0.5 : -0.5))) * 10) / 10;
+      audio.play('dialClick');
+    }
+    if (S.overlay && S.overlay.type === 'morse' && (k === '.' || k === '-')) {
+      const o = S.overlay;
+      o.entry += k;
+      audio.play('keypadBeep');
+      const target = '...---...';
+      if (o.entry === target) { S.overlay = null; act(solveOverlay(S, 'morse')); }
+      else if (!target.startsWith(o.entry)) { o.entry = ''; audio.play('error'); }
     }
     return;
   }

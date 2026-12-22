@@ -89,6 +89,24 @@ export const ITEMS = {
     desc: 'A flat key of stamped tin, light as a coin. For a small lock, somewhere.',
     icon: 'key-tin',
   },
+  magnet: {
+    name: 'Horseshoe Magnet',
+    desc: 'A red-painted horseshoe magnet, strong enough to lift a spanner. '
+      + 'Tie it to a rope and it fishes for iron.',
+    icon: 'magnet',
+  },
+  battery: {
+    name: 'Wireless Battery',
+    desc: 'A heavy glass accumulator cell, charged and sloshing faintly. '
+      + 'The wireless set drinks exactly this.',
+    icon: 'battery',
+  },
+  medal: {
+    name: "Keeper's Medal",
+    desc: 'A bronze lifesaving medal, 1911, for pulling four men off the reef '
+      + 'in a open boat. He kept it locked away and never wore it.',
+    icon: 'medal',
+  },
 };
 
 // ---------------------------------------------------------------- clues
@@ -141,6 +159,39 @@ export const CLUES = [
     title: 'Carved Gulls',
     text: 'Seven gulls are carved along the beam, each with its beak open. '
       + 'Idle work for idle watches — or a number someone wanted remembered.',
+  },
+  {
+    id: 'drainKey',
+    title: 'Something in the Drain',
+    text: 'In the cellar puddle, under the drain grate, something small and '
+      + 'tinny glints in the black water. Too deep for fingers. Iron, though — '
+      + 'iron can be fished for, with a magnet on a rope.',
+  },
+  {
+    id: 'radioFreq',
+    title: 'The Coast Station',
+    text: 'Pinned above the chart table, in the keeper\'s hand: "COAST STATION '
+      + 'LISTENS ON 121.5 — CALL BEFORE YOU RING, IF THE SET HAS POWER."',
+  },
+  {
+    id: 'morseCard',
+    title: 'The Morse Card',
+    text: 'A card wired to the Morse key, brown with age: SOS — three short, '
+      + 'three long, three short. ··· −−− ··· The one word every keeper knows.',
+  },
+  {
+    id: 'coastReply',
+    title: 'The Coast Station Answers',
+    text: 'Through the static, a calm voice: "Light, we hear you. Ship warned, '
+      + 'lifeboat standing by. Keeper\'s safe combination, for the record: '
+      + 'seven, one, nine. Ring your nine, keeper. We are listening."',
+  },
+  {
+    id: 'logPages',
+    title: 'Torn-Out Pages',
+    text: 'Six pages are torn from the back of the logbook and hidden around '
+      + 'the tower — desk, pillow, gallery, barrels, cabinet, chart table. '
+      + 'The keeper scattered his last week where only a searcher would look.',
   },
 ];
 
@@ -246,6 +297,41 @@ export const OBJECTIVES = [
     hint3: 'Use the Matches on the assembled lamp to light it.',
   },
   {
+    id: 'signalKey',
+    text: 'Fish the tin key from the cellar drain',
+    hint1: 'Something glints in the cellar puddle, under the drain grate.',
+    hint2: 'Too deep for fingers — but iron can be fished for. Magnet, rope.',
+    hint3: 'Take the magnet from the cellar workbench, keep your rope, then click the puddle.',
+  },
+  {
+    id: 'signalRoom',
+    text: 'Open the signal room hatch',
+    hint1: 'The lamp room has a second door, and it is not for the lamp.',
+    hint2: 'A riveted hatch marked SIGNAL, locked with a small tin lock.',
+    hint3: 'Use the Tin Key on the signal hatch in the lamp room.',
+  },
+  {
+    id: 'radioPower',
+    text: 'Power the wireless set',
+    hint1: 'The wireless set is dead, and the coast station cannot hear a dead set.',
+    hint2: 'It wants its accumulator battery. The workbench drawer kept one.',
+    hint3: 'Fit the Wireless Battery into the wireless set in the signal room.',
+  },
+  {
+    id: 'morseSOS',
+    text: 'Call the coast station: tune, then send SOS',
+    hint1: 'Power is not enough — the set must find the coast station first.',
+    hint2: 'The pinned note gives the frequency. The card by the key gives the word.',
+    hint3: 'Tune the wireless to 121.5, lock on, then tap SOS: ··· −−− ···',
+  },
+  {
+    id: 'safeOpen',
+    text: "Open the keeper's safe",
+    hint1: 'The coast station knew the keeper well — well enough to keep his numbers.',
+    hint2: 'Their reply named the safe combination. Check your notebook.',
+    hint3: 'Set the safe dials to 7-1-9 and take what he locked away.',
+  },
+  {
     id: 'bellNine',
     text: 'Ring the fog bell — nine times',
     hint1: 'Light alone may not reach her through this fog. The keeper had a signal.',
@@ -282,6 +368,24 @@ export const ENDING = {
     'Somewhere below, the keeper\'s clock ticks again.',
     'The light is lit. The count was true.',
     'Nine. No more, no less.',
+  ],
+};
+
+// The fuller ending: lamp lit, SOS heard, bell counted true.
+export const ENDING_RADIO = {
+  title: 'Heard, and Seen',
+  lines: [
+    'The beam sweeps out over black water,',
+    'the wireless crackles — "Light, we have her,',
+    'she is turning, she is safe" —',
+    'and on the ninth stroke of the bell,',
+    'her horn answers through the rain.',
+    '',
+    'Light, voice and bell: the whole liturgy,',
+    'the way the keeper would have done it.',
+    'His medal is heavy in your pocket.',
+    'You will give it back to him yourself —',
+    'the lifeboat is already launching.',
   ],
 };
 
@@ -340,4 +444,25 @@ export const EXAMINE = {
     + 'paraffin. It wants filling before anything burns.',
   chart: 'Tonight\'s tide chart, pinned and annotated. Midnight: the tide '
     + 'turns, the reef bares its teeth, and time runs out.',
+  signalHatch: 'A riveted iron hatch stencilled SIGNAL, padlocked with a '
+    + 'small tin lock. Behind it, the keeper\'s wireless room — his voice '
+    + 'to the shore, when the sea allowed one.',
+  hatchBack: 'The hatch back to the lamp room, where the great lens turns '
+    + 'its slow, bright argument with the dark.',
+  radio: 'A valve wireless set, brass and bakelite, its dial marked 100 to '
+    + '140. Dead without its accumulator battery; with power, it could '
+    + 'raise the coast station through any storm God makes.',
+  morseKey: 'The Morse key, its knob polished by a thumb that sent weather '
+    + 'reports for thirty years. A card wired beside it: SOS, ··· −−− ···',
+  safe: 'The keeper\'s safe, three dial wheels and a handle like a ship\'s '
+    + 'wheel in miniature. Whatever he loved most, he locked in here.',
+  chartTable: 'Sea charts weighted with a brass rule, the reef inked red. '
+    + 'A pinned note: "COAST STATION LISTENS ON 121.5."',
+  cabinet: 'A supply cabinet: signal cartridges, spare valves, tins of '
+    + 'everything a keeper might need at 3 a.m. in a gale.',
+  porthole: 'Through the porthole, the sea stands up in white ridges and '
+    + 'falls back, over and over, like something breathing in its sleep.',
+  signalFlags: 'Signal flags strung to dry, bright even in lamplight. '
+    + 'By day they could spell a sentence to a passing ship. Tonight, '
+    + 'the wireless and the bell must do the talking.',
 };

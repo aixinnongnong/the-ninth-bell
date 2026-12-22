@@ -211,6 +211,31 @@ const FALLBACK_HINTS = {
     'The fog bell hangs by the gallery. The logbook says nine strokes.',
     'Ring the fog bell nine times, now that the lamp is lit.',
   ],
+  signalKey: [
+    'Something small and tinny glints in the cellar puddle, under the drain grate.',
+    'Too deep for fingers — but iron can be fished for. A magnet, on a rope.',
+    'Take the magnet and battery from the cellar workbench drawer, keep your rope, then click the puddle to fish up the tin key.',
+  ],
+  signalRoom: [
+    'The lamp room has a second door, and it is not for the lamp.',
+    'A riveted hatch stencilled SIGNAL, locked with a small tin lock.',
+    'Use the Tin Key on the signal hatch in the lamp room.',
+  ],
+  radioPower: [
+    'The wireless set is dead, and the coast station cannot hear a dead set.',
+    'It wants its accumulator battery — the cellar workbench drawer kept one.',
+    'Fit the Wireless Battery into the wireless set in the signal room.',
+  ],
+  morseSOS: [
+    'Power is not enough — the set must find the coast station first.',
+    'The pinned note gives the frequency; the card by the key gives the word.',
+    'Tune the wireless to 121.5 and lock on, then tap SOS on the Morse key: three short, three long, three short.',
+  ],
+  safeOpen: [
+    'The coast station knew the keeper well — well enough to keep his numbers.',
+    'Their reply named the safe combination. It is in your notebook.',
+    'Set the safe dials to 7-1-9 and take what he locked away.',
+  ],
 };
 
 export function requestHint(S) {
@@ -233,10 +258,28 @@ export function requestHint(S) {
     : 'Look carefully at everything in the room, and read the logbook again.';
 }
 
+export function pageCount(S) {
+  let n = 0;
+  for (let i = 1; i <= 6; i++) if (S.flags['page' + i]) n += 1;
+  return n;
+}
+
+// Six torn-out log pages hide around the tower; each is a small story beat
+// and shaves the final grade penalty.
+function collectPage(S, n, where) {
+  const key = 'page' + n;
+  if (S.flags[key]) return false;
+  S.flags[key] = true;
+  addClue(S, 'logPages');
+  say(S, `${where} A torn-out log page, in the keeper's hand — page ${pageCount(S)} of six. You smooth it into the logbook where it belongs.`);
+  return true;
+}
+
 export function score(S) {
   const time = S.elapsed > 0 ? S.elapsed : Date.now() - S.startedAt;
   const minutes = time / 60000;
-  const penalty = minutes + S.hintsUsed * 2;
+  const penalty = minutes + S.hintsUsed * 2
+    - pageCount(S) - (S.flags.morseSent ? 2 : 0) - (has(S, 'medal') ? 1 : 0);
   let grade = 'C';
   if (penalty <= 14) grade = 'S';
   else if (penalty <= 22) grade = 'A';
@@ -350,6 +393,9 @@ export function interact(S, hotspotId) {
         say(S, 'The desk drawer is locked fast. Whatever the keeper valued, he locked it in here — a small brass key would fit.');
         return { sound: 'locked' };
       }
+      if (collectPage(S, 1, 'Under the tide tables, weighted by the photograph:')) {
+        return { sound: 'page' };
+      }
       return flavor(S, 'desk', 'Pencils, tide tables, a photograph of a woman laughing into the wind. Nothing else the storm can use.');
     }
 
@@ -393,6 +439,9 @@ export function interact(S, hotspotId) {
     }
 
     case 'bed': {
+      if (collectPage(S, 2, 'Under the pillow, folded once, where a man keeps what he reads last:')) {
+        return { sound: 'page' };
+      }
       return flavor(S, 'bed', 'A narrow bunk, blankets squared with naval spite. No sleep tonight; the storm is keeping your watch for you.');
     }
 
@@ -567,14 +616,38 @@ export function interact(S, hotspotId) {
     }
 
     case 'workbench': {
+      if (!f.workbenchSearched) {
+        f.workbenchSearched = true;
+        give(S, 'magnet');
+        give(S, 'battery');
+        say(S, 'The workbench drawer sticks, then surrenders: a red horseshoe magnet, strong as a grudge, and the wireless set\'s accumulator battery, charged and heavy. Taken: Horseshoe Magnet, Wireless Battery.');
+        return { sound: 'creak' };
+      }
       return flavor(S, 'workbench', 'A workbench scarred by a thousand small repairs, tools hung in painted outlines — every one accounted for, except the ones you are carrying.');
     }
 
     case 'puddle': {
+      if (!f.drainFished) {
+        if (has(S, 'magnet') && has(S, 'rope')) {
+          f.drainFished = true;
+          give(S, 'tinKey');
+          advance(S, 'signalKey');
+          say(S, 'Magnet tied to rope, lowered into the black water under the drain grate. It clicks against something small and tinny — and up comes a flat tin key, dripping. Taken: Tin Key.');
+          return { sound: 'pickup' };
+        }
+        addClue(S, 'drainKey');
+        say(S, has(S, 'magnet')
+          ? 'Something tinny glints under the drain grate, too deep for fingers. The magnet could fish it — if you had a rope to lower it on. The washstand kept one.'
+          : 'Seawater pools black and still — and under the drain grate, something small and tinny glints. Too deep for fingers. Iron can be fished for, though: a magnet on a rope.');
+        return { sound: null };
+      }
       return flavor(S, 'puddle', 'Seawater seeps through the rock and pools here, black and still. Your lantern doubles itself in it, two small suns in the cellar dark.');
     }
 
     case 'barrels': {
+      if (collectPage(S, 4, 'Tucked under a barrel hoop, dry as a secret:')) {
+        return { sound: 'page' };
+      }
       return flavor(S, 'barrels', 'Rain barrels, full to the brim, drumming softly as the storm finds the downpipe. Water is the one thing this rock never lacks.');
     }
 
@@ -632,7 +705,8 @@ export function interact(S, hotspotId) {
     case 'mechanism': {
       if (f.lampLit) {
         S.crankTurns += 1;
-        return flavor(S, 'mechanism', 'The mechanism turns, stately and sure, sweeping the beam across the storm. The light is doing its ancient work.');
+        say(S, 'The mechanism turns, stately and sure, sweeping the beam across the storm. The light is doing its ancient work.');
+        return { sound: 'clunk' };
       }
       const installed = [];
       if (has(S, 'gear') && !f.gearIn) {
@@ -703,7 +777,9 @@ export function interact(S, hotspotId) {
         S.ended = true;
         S.overlay = { type: 'ending' };
         advance(S, 'bellNine');
-        say(S, 'NINE. The ninth stroke rolls out over the reef — and far below, answering, a ship\'s horn sounds, turning away from the rocks. She has seen the light. She has heard the bell. She is coming home.');
+        say(S, f.morseSent
+          ? 'NINE. The ninth stroke rolls out over the reef — and the wireless crackles: "Light, we have her, she is turning." Below, her horn answers, swinging away from the rocks. Light, voice and bell. She is coming home.'
+          : 'NINE. The ninth stroke rolls out over the reef — and far below, answering, a ship\'s horn sounds, turning away from the rocks. She has seen the light. She has heard the bell. She is coming home.');
         return { sound: 'bell' };
       }
       say(S, `The bell booms — ${S.bellRung} of nine. Out in the murk, something vast is listening. Keep ringing.`);
@@ -711,6 +787,9 @@ export function interact(S, hotspotId) {
     }
 
     case 'gallery': {
+      if (collectPage(S, 3, 'Wedged behind the gallery rail stanchion, salt-spotted but legible:')) {
+        return { sound: 'page' };
+      }
       return flavor(S, 'gallery', f.lampLit
         ? 'From the gallery the beam sweeps past you, out and out over a sea made of hammered iron. Somewhere in it, a ship is turning toward safety.'
         : 'The gallery rail is slick with rain and the drop beyond it is all storm. No view tonight but the inside of a cloud.');
@@ -725,6 +804,124 @@ export function interact(S, hotspotId) {
         return { sound: 'creak' };
       }
       return flavor(S, 'shutter', 'The storm shutter rattles in its frame, guarding a dark lamp from a darker sky.');
+    }
+
+    case 'signalHatch': {
+      if (!f.signalOpen) {
+        if (has(S, 'tinKey')) {
+          f.signalOpen = true;
+          advance(S, 'signalRoom');
+          say(S, 'The tin key turns in the little lock and the SIGNAL hatch swings inward on warm, valve-smelling air. The keeper\'s wireless room. In you go.');
+          S.room = 'signal';
+          return { sound: 'unlock' };
+        }
+        say(S, 'A riveted iron hatch stencilled SIGNAL, padlocked with a small tin lock. Behind it, the keeper\'s wireless room. You need a small tin key — and something tinny glints in the cellar drain.');
+        return { sound: 'locked' };
+      }
+      S.room = 'signal';
+      say(S, 'Through the hatch into the signal room, where the wireless set waits in the warm dark.');
+      return { sound: 'creak' };
+    }
+
+    // ----------------------------------------------------------- signal room
+    case 'hatchBack': {
+      S.room = 'lamp';
+      say(S, 'Back through the hatch to the lamp room and its great turning eye.');
+      return { sound: 'creak' };
+    }
+
+    case 'radio': {
+      if (!f.batteryIn) {
+        if (has(S, 'battery')) {
+          remove(S, 'battery');
+          f.batteryIn = true;
+          advance(S, 'radioPower');
+          say(S, 'The accumulator seats with a heavy clunk. Valves warm from grey to amber, the dial lamp wakes, and static breathes out of the speaker like the sea itself. Now: find the coast station.');
+          return { sound: 'power' };
+        }
+        say(S, 'A valve wireless set, brass and bakelite — dead. Its accumulator battery is missing. The cellar workbench drawer kept heavy, charged things.');
+        return { sound: 'locked' };
+      }
+      if (f.morseSent) {
+        return flavor(S, 'radio', 'The set murmurs with the coast station\'s traffic: a ship warned, a lifeboat launching, a keeper to find. Your SOS is still echoing in their log.');
+      }
+      if (!f.radioTuned) {
+        S.overlay = { type: 'tune', freq: 118.0, target: 121.5 };
+        addClue(S, 'radioFreq');
+        say(S, 'Static, and under it, voices. The pinned note said the coast station listens on 121.5. Turn the dial until the static thins and the signal stands up.');
+        return { sound: 'dial' };
+      }
+      say(S, 'The coast station\'s carrier hums steady on 121.5, waiting. The Morse key is wired and ready — send the word every keeper knows.');
+      return { sound: null };
+    }
+
+    case 'morseKey': {
+      addClue(S, 'morseCard');
+      if (!f.batteryIn) {
+        say(S, 'The Morse key clicks under your finger, polished by thirty years of thumbs — but the set has no power, and a key without a voice is just a toy. Battery first.');
+        return { sound: 'click' };
+      }
+      if (!f.radioTuned) {
+        say(S, 'You could tap all night into static. Tune the wireless to the coast station first — 121.5, says the pinned note.');
+        return { sound: 'click' };
+      }
+      if (f.morseSent) {
+        return flavor(S, 'morseKey', 'The key rests, its work done. Somewhere ashore, your SOS is written in a logbook in a calm hand.');
+      }
+      S.overlay = { type: 'morse', entry: '' };
+      say(S, 'The card wired to the key: SOS — three short, three long, three short. Your hand is steady enough. Send it.');
+      return { sound: 'click' };
+    }
+
+    case 'safe': {
+      if (!f.safeOpen) {
+        S.overlay = {
+          type: 'dial', kind: 'safe', code: [7, 1, 9], dials: [0, 0, 0],
+          title: "KEEPER'S SAFE", subtitle: 'three dial wheels · what did the shore remember?',
+        };
+        say(S, f.morseSent
+          ? 'Three dial wheels. The coast station kept the keeper\'s numbers for the record: seven, one, nine.'
+          : 'The keeper\'s safe, three dial wheels and a handle like a ship\'s wheel in miniature. The combination lives somewhere — perhaps with whoever he trusted ashore.');
+        return { sound: 'dial' };
+      }
+      if (!f.medalTaken) {
+        f.medalTaken = true;
+        give(S, 'medal');
+        advance(S, 'safeOpen');
+        say(S, 'Inside, on a folded cloth: a bronze lifesaving medal, 1911, for four men pulled off this reef in an open boat. He never wore it. You will give it back to him yourself. Taken: Keeper\'s Medal.');
+        return { sound: 'pickup' };
+      }
+      return flavor(S, 'safe', 'The safe stands open and empty but for the folded cloth. Its treasure is in your pocket now.');
+    }
+
+    case 'chartTable': {
+      addClue(S, 'radioFreq');
+      if (collectPage(S, 6, 'Under the brass rule, beneath the reef chart:')) {
+        return { sound: 'page' };
+      }
+      return flavor(S, 'chartTable', 'Sea charts weighted with a brass rule, the reef inked red. The pinned note, in the keeper\'s hand: "COAST STATION LISTENS ON 121.5 — CALL BEFORE YOU RING, IF THE SET HAS POWER."');
+    }
+
+    case 'cabinet': {
+      if (!f.cabinetSearched) {
+        f.cabinetSearched = true;
+        if (collectPage(S, 5, 'The supply cabinet: signal cartridges, spare valves — and taped inside the door:')) {
+          return { sound: 'page' };
+        }
+        say(S, 'Signal cartridges, spare valves, tins of everything a keeper might need at 3 a.m. in a gale.');
+        return { sound: 'creak' };
+      }
+      return flavor(S, 'cabinet', 'Signal cartridges, spare valves, a tin of tea gone to dust. The cabinet has given what it had.');
+    }
+
+    case 'porthole': {
+      return flavor(S, 'porthole', f.lampLit
+        ? 'Through the porthole the beam rakes past, and in its sweep the sea stands up in white ridges — and far off, a ship\'s lights, holding their course for home.'
+        : 'Through the porthole, the sea stands up in white ridges and falls back, over and over, like something breathing in its sleep. No ship\'s lights. Not yet.');
+    }
+
+    case 'signalFlags': {
+      return flavor(S, 'signalFlags', 'Signal flags strung to dry, bright even in lamplight. By day they could spell a sentence to a passing ship. Tonight, the wireless and the bell do the talking.');
     }
 
     default: {
@@ -809,6 +1006,23 @@ export function solveOverlay(S, kind) {
       f.toolboxOpen = true;
       say(S, 'Sun, moon, wave, star. The toolbox lid springs open with a tinny cheer.');
       return { sound: 'unlock' };
+    }
+    case 'safe': {
+      f.safeOpen = true;
+      say(S, '7-1-9. The dials settle, the handle turns like a small ship\'s wheel, and the safe door swings open on a folded cloth — and something bronze glinting on it.');
+      return { sound: 'unlock' };
+    }
+    case 'tune': {
+      f.radioTuned = true;
+      say(S, '121.5 — the static thins, the tuning eye opens green, and a calm carrier hum fills the little room. The coast station is listening. Now the Morse key: SOS.');
+      return { sound: 'power' };
+    }
+    case 'morse': {
+      f.morseSent = true;
+      addClue(S, 'coastReply');
+      advance(S, 'morseSOS');
+      say(S, '··· −−− ··· — and through the static, a calm voice: "Light, we hear you. Ship warned, lifeboat standing by. Keeper\'s safe combination, for the record: seven, one, nine. Ring your nine, keeper. We are listening."');
+      return { sound: 'bell' };
     }
     default: {
       return { sound: null };
